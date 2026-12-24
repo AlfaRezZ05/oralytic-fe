@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Home,
@@ -16,14 +16,22 @@ import { getScreeningRecords, getAuthSession } from '../services/apiService';
 import { OralScreeningReportView } from './dashboard/OralScreeningReportView';
 import { ProfileSettingsView } from './dashboard/ProfileSettingsView';
 import { NewScreeningModal } from './dashboard/NewScreeningModal';
-import { initials } from './dashboard/ui';
-import logoImage from '../assets/logo.png';
+import { RecordCard } from './dashboard/RecordCard';
+import { initials, isToday } from './dashboard/ui';
+import logoImage from '../assets/logo.webp';
+import logoEmblem from '../assets/logo-emblem.webp';
 
 interface ScreeningDashboardProps {
   onLogout: () => void;
 }
 
 type TabKey = 'beranda' | 'riwayat' | 'profile';
+
+const NAV_ITEMS = [
+  { key: 'beranda', label: 'Beranda', icon: Home },
+  { key: 'riwayat', label: 'Riwayat', icon: Clock },
+  { key: 'profile', label: 'Profil', icon: User },
+] as const;
 
 export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
   const [records, setRecords] = useState<ScreeningRecord[]>([]);
@@ -54,6 +62,18 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
     })();
   }, []);
 
+  // Layar baru selalu mulai dari atas, bukan dari posisi scroll daftar sebelumnya
+  const mainRef = useRef<HTMLElement>(null);
+  const selectedRecordId = selectedRecord?.id;
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [activeTab, selectedRecordId]);
+
+  const handleTabChange = (key: TabKey) => {
+    setActiveTab(key);
+    setSelectedRecord(null);
+  };
+
   const handleRecordAdded = (newRecord: ScreeningRecord) => {
     setRecords((prev) => [newRecord, ...prev]);
     setIsNewScreeningOpen(false);
@@ -67,7 +87,7 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
     setSelectedRecord(updatedRecord);
   };
 
-  // Hitung data untuk 3 kartu statistik (sesuai Figma: 3 hari ini, 2 tervalidasi, 1 menunggu)
+  // Hitung data untuk 3 kartu statistik
   const pendingRecords = useMemo(() => {
     return records.filter((r) => r.validationStatus === 'pending');
   }, [records]);
@@ -76,7 +96,7 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
     return records.filter((r) => r.validationStatus !== 'pending');
   }, [records]);
 
-  const statToday = records.length;
+  const statToday = records.filter((r) => isToday(r.date)).length;
   const statValidated = validatedRecords.length;
   const statPending = pendingRecords.length;
 
@@ -105,27 +125,6 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
     );
   }, [records, searchTerm]);
 
-  // Helper usia
-  const calculateAge = (dob: string): string => {
-    if (!dob) return '—';
-    const birth = new Date(dob);
-    const now = new Date();
-    let age = now.getFullYear() - birth.getFullYear();
-    const m = now.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
-    return `${Math.max(1, age)} th`;
-  };
-
-  // Helper format jam
-  const formatTime = (dateStr: string): string => {
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    } catch {
-      return '09:00';
-    }
-  };
-
   if (isLoading) {
     return (
       <div className="min-h-screen w-full bg-[#F7F4F0] flex items-center justify-center">
@@ -138,7 +137,7 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
   }
 
   return (
-    <div className="relative h-screen w-full bg-[#F7F4F0] text-[#0F172A] font-sans flex flex-col md:flex-row items-stretch overflow-hidden selection:bg-[#2F4156] selection:text-white">
+    <div className="relative h-dvh w-full bg-[#F7F4F0] text-[#0F172A] font-sans flex flex-col md:flex-row items-stretch overflow-hidden selection:bg-[#2F4156] selection:text-white">
       {/* =========================================================================
           WATERMARK DEKORATIF DI SUDUT KANAN BAWAH (Sesuai Desain Figma)
           ========================================================================= */}
@@ -152,21 +151,21 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
       </motion.div>
 
       {/* =========================================================================
-          SIDEBAR KIRI (Elemen Statis Terpisah - Mengisi Penuh Tinggi Layar)
+          SIDEBAR KIRI (Tablet & laptop; di HP diganti navigasi bawah)
           ========================================================================= */}
       <motion.aside
         initial={false}
         animate={{ width: isSidebarCollapsed ? 88 : 280 }}
         transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-        className="relative z-20 bg-[#2F4156] text-white flex flex-col justify-between p-4 md:p-5 h-screen max-h-screen md:rounded-r-[36px] shadow-2xl flex-shrink-0 select-none overflow-y-auto overflow-x-hidden"
+        className="relative z-20 bg-[#2F4156] text-white hidden md:flex flex-col justify-between p-5 h-full rounded-r-[36px] shadow-2xl flex-shrink-0 select-none overflow-y-auto overflow-x-hidden"
       >
         <div className="flex flex-col gap-7">
-          {/* Header Brand & Tombol Minimize */}
+          {/* Header Brand & Tombol Kecilkan */}
           {!isSidebarCollapsed ? (
             <div className="flex items-center justify-between gap-2 pt-1">
               <div className="flex items-center gap-3 overflow-hidden">
-                <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center p-2 backdrop-blur-sm border border-white/15 flex-shrink-0">
-                  <img src={logoImage} alt="ORALYTIC" className="w-full h-full object-contain" />
+                <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center p-1 flex-shrink-0">
+                  <img src={logoEmblem} alt="" className="w-full h-full object-contain" />
                 </div>
                 <div className="flex flex-col overflow-hidden">
                   <span className="font-black text-[19px] tracking-wider text-white leading-tight font-sans truncate">
@@ -178,11 +177,11 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
                 </div>
               </div>
 
-              {/* Tombol Minimize */}
+              {/* Tombol kecilkan sidebar */}
               <button
                 type="button"
                 onClick={() => setIsSidebarCollapsed(true)}
-                title="Minimize Sidebar"
+                title="Kecilkan sidebar"
                 className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer flex-shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -193,15 +192,15 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
               <button
                 type="button"
                 onClick={() => setIsSidebarCollapsed(false)}
-                title="Perluas Sidebar"
-                className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center p-2 backdrop-blur-sm border border-white/15 cursor-pointer transition-transform hover:scale-105"
+                title="Perluas sidebar"
+                className="w-10 h-10 rounded-xl bg-white flex items-center justify-center p-1 cursor-pointer transition-transform hover:scale-105"
               >
-                <img src={logoImage} alt="ORALYTIC" className="w-full h-full object-contain" />
+                <img src={logoEmblem} alt="ORALYTIC" className="w-full h-full object-contain" />
               </button>
               <button
                 type="button"
                 onClick={() => setIsSidebarCollapsed(false)}
-                title="Perluas Sidebar"
+                title="Perluas sidebar"
                 className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -211,22 +210,14 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
 
           {/* Menu Navigasi Utama */}
           <nav className="flex flex-col gap-1.5 relative">
-            {(
-              [
-                { key: 'beranda', label: 'Beranda', icon: Home },
-                { key: 'riwayat', label: 'Riwayat', icon: Clock },
-                { key: 'profile', label: 'Profile', icon: User },
-              ] as const
-            ).map(({ key, label, icon: Icon }) => {
+            {NAV_ITEMS.map(({ key, label, icon: Icon }) => {
               const isActive = activeTab === key;
               return (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => {
-                    setActiveTab(key);
-                    setSelectedRecord(null);
-                  }}
+                  onClick={() => handleTabChange(key)}
+                  aria-current={isActive ? 'page' : undefined}
                   title={label}
                   className={`relative flex items-center ${
                     isSidebarCollapsed ? 'justify-center px-0 py-3' : 'gap-3.5 px-4 py-3'
@@ -283,7 +274,7 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
             title="Keluar Sesi"
             className={`flex items-center justify-center ${
               isSidebarCollapsed ? 'w-10 h-10 mx-auto' : 'w-full gap-2 py-2.5'
-            } text-[12px] font-medium text-slate-400 hover:text-white transition-colors cursor-pointer`}
+            } text-[12px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer`}
           >
             <LogOut className="w-3.5 h-3.5 flex-shrink-0" />
             {!isSidebarCollapsed && <span className="whitespace-nowrap">Keluar Sesi</span>}
@@ -294,7 +285,7 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
       {/* =========================================================================
           KONTEN UTAMA (Elemen Terpisah - Satu-Satunya Bagian yang Di-Scroll)
           ========================================================================= */}
-      <main className="relative z-10 flex-1 min-w-0 h-screen overflow-y-auto flex flex-col px-6 sm:px-10 lg:px-12 py-8 max-w-[1360px] mx-auto w-full">
+      <main ref={mainRef} className="relative z-10 flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col px-4 sm:px-10 lg:px-12 py-6 sm:py-8 max-w-[1360px] mx-auto w-full">
         {selectedRecord ? (
           <OralScreeningReportView
             record={selectedRecord}
@@ -304,12 +295,12 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
         ) : (
           <>
             {/* Top Header Row */}
-            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+            <header className="flex items-start sm:items-center justify-between gap-4 mb-6 sm:mb-7">
               <div className="flex flex-col gap-1">
-                <span className="text-[12px] font-bold tracking-wider text-[#64748B] uppercase">
+                <span className="text-[12px] font-bold tracking-wider text-[#475569] uppercase">
                   {facilityName}
                 </span>
-                <h1 className="text-[26px] sm:text-[32px] font-bold text-[#0F172A] tracking-tight">
+                <h1 className="text-[23px] sm:text-[32px] font-bold text-[#0F172A] tracking-tight leading-tight">
                   Selamat Datang, {userName}
                 </h1>
                 <div className="flex items-center gap-2 mt-1">
@@ -320,17 +311,18 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
                 </div>
               </div>
 
-              {/* User Avatar Circle */}
-              <div className="flex items-center gap-3">
-                <motion.div
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="w-12 h-12 rounded-full bg-[#3C6E71] text-white font-bold flex items-center justify-center text-base shadow-sm border-2 border-white cursor-pointer hover:ring-2 hover:ring-[#2F4156]/20 transition-all"
-                  title={userName}
-                >
-                  {initials(userName) || 'NA'}
-                </motion.div>
-              </div>
+              {/* Avatar: pintasan ke Profil */}
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => handleTabChange('profile')}
+                className="w-11 h-11 sm:w-12 sm:h-12 flex-shrink-0 rounded-full bg-[#3C6E71] text-white font-bold flex items-center justify-center text-base shadow-sm border-2 border-white cursor-pointer hover:ring-2 hover:ring-[#2F4156]/20 transition-all"
+                aria-label={`Buka profil ${userName}`}
+                title={userName}
+              >
+                {initials(userName) || 'NA'}
+              </motion.button>
             </header>
 
             {/* =========================================================================
@@ -350,7 +342,7 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
               className="flex flex-col gap-8"
             >
               {/* 3 KARTU STATISTIK (Skrining hari ini, Sudah tervalidasi, Menunggu validasi) */}
-              <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 lg:gap-6">
+              <section className="grid grid-cols-3 gap-2.5 sm:gap-4 lg:gap-6">
                 {[
                   { count: statToday, label: 'Skrining hari ini' },
                   { count: statValidated, label: 'Sudah tervalidasi' },
@@ -361,14 +353,12 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.05, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                    whileHover={{ y: -4, scale: 1.01 }}
-                    whileTap={{ scale: 0.985 }}
-                    className="bg-white rounded-[22px] p-6 shadow-[0_4px_20px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.08)] border border-slate-200/60 flex items-center gap-5 transition-shadow cursor-default"
+                    className="bg-white rounded-[18px] sm:rounded-[22px] p-3.5 sm:p-5 lg:p-6 shadow-[0_4px_20px_rgba(15,23,42,0.04)] border border-slate-200/60 flex flex-col lg:flex-row lg:items-center gap-1.5 lg:gap-5 cursor-default"
                   >
-                    <span className="text-[44px] lg:text-[48px] font-black text-[#0F172A] leading-none tracking-tight">
+                    <span className="text-[30px] sm:text-[44px] lg:text-[48px] font-black text-[#0F172A] leading-none tracking-tight">
                       {stat.count}
                     </span>
-                    <span className="text-[14px] lg:text-[15px] font-medium text-[#475569] leading-snug">
+                    <span className="text-[12px] sm:text-[14px] lg:text-[15px] font-medium text-[#475569] leading-snug">
                       {stat.label}
                     </span>
                   </motion.div>
@@ -386,7 +376,7 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
                     whileHover={{ x: 2 }}
                     whileTap={{ scale: 0.96 }}
                     onClick={() => setActiveTab('riwayat')}
-                    className="text-[13px] font-semibold text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer"
+                    className="text-[13px] font-semibold text-[#475569] hover:text-[#0F172A] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Lihat semua
                   </motion.button>
@@ -398,45 +388,9 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
                       Tidak ada skrining yang menunggu validasi saat ini.
                     </div>
                   ) : (
-                    pendingRecords.map((rec) => {
-                      const issuesCount = rec.oralAnalyses.flatMap(
-                        (a) => a.analysisResult?.issues || []
-                      ).length;
-                      const category = rec.patientCategory || (rec.patientData.pregnancyStatus === 'Pregnant' ? 'Ibu Hamil' : 'Anak');
-
-                      return (
-                        <motion.div
-                          key={rec.id}
-                          whileHover={{ y: -2, x: 2 }}
-                          whileTap={{ scale: 0.99 }}
-                          transition={{ type: 'spring', stiffness: 450, damping: 28 }}
-                          onClick={() => setSelectedRecord(rec)}
-                          className="bg-white rounded-[20px] p-4 sm:p-5 flex items-center justify-between shadow-[0_4px_16px_rgba(15,23,42,0.03)] hover:shadow-[0_10px_24px_rgba(15,23,42,0.07)] border border-slate-200/60 hover:border-slate-300 transition-shadow cursor-pointer group"
-                        >
-                          <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-full bg-[#486581] text-white font-bold flex items-center justify-center text-[15px] shadow-xs flex-shrink-0">
-                              {initials(rec.patientData.name)}
-                            </div>
-                            <div className="flex flex-col">
-                              <span className="font-bold text-[15px] sm:text-[16px] text-[#0F172A] group-hover:text-[#2F4156] transition-colors">
-                                {rec.patientData.name} {calculateAge(rec.patientData.dob)}
-                              </span>
-                              <span className="text-[13px] text-[#64748B]">
-                                {category} - Skrining {formatTime(rec.date)}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Badge Kapsul Burgundy: "3 temuan" */}
-                          <div className="flex items-center gap-3">
-                            <span className="bg-[#4A2020] text-white text-[12px] font-semibold px-4 py-1.5 rounded-full whitespace-nowrap shadow-xs">
-                              {issuesCount > 0 ? `${issuesCount} temuan` : 'Perlu validasi'}
-                            </span>
-                            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform hidden sm:block" />
-                          </div>
-                        </motion.div>
-                      );
-                    })
+                    pendingRecords.map((rec) => (
+                      <RecordCard key={rec.id} record={rec} onOpen={() => setSelectedRecord(rec)} />
+                    ))
                   )}
                 </div>
               </section>
@@ -452,7 +406,7 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
                     whileHover={{ x: 2 }}
                     whileTap={{ scale: 0.96 }}
                     onClick={() => setActiveTab('riwayat')}
-                    className="text-[13px] font-semibold text-[#64748B] hover:text-[#0F172A] transition-colors cursor-pointer"
+                    className="text-[13px] font-semibold text-[#475569] hover:text-[#0F172A] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Riwayat
                   </motion.button>
@@ -464,42 +418,9 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
                       Belum ada skrining yang tervalidasi.
                     </div>
                   ) : (
-                    validatedRecords.slice(0, 4).map((rec) => {
-                      const category = rec.patientCategory || (rec.patientData.pregnancyStatus === 'Pregnant' ? 'Ibu Hamil' : 'Anak');
-
-                      return (
-                        <motion.div
-                          key={rec.id}
-                          whileHover={{ y: -2, x: 2 }}
-                          whileTap={{ scale: 0.99 }}
-                          transition={{ type: 'spring', stiffness: 450, damping: 28 }}
-                          onClick={() => setSelectedRecord(rec)}
-                          className="bg-white rounded-[20px] p-4 sm:p-5 flex items-center justify-between shadow-[0_4px_16px_rgba(15,23,42,0.03)] hover:shadow-[0_10px_24px_rgba(15,23,42,0.07)] border border-slate-200/60 hover:border-slate-300 transition-shadow cursor-pointer group"
-                        >
-                          <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-full bg-[#486581] text-white font-bold flex items-center justify-center text-[15px] shadow-xs flex-shrink-0">
-                              {initials(rec.patientData.name)}
-                            </div>
-                            <div className="flex flex-col">
-                              <span className="font-bold text-[15px] sm:text-[16px] text-[#0F172A] group-hover:text-[#2F4156] transition-colors">
-                                {rec.patientData.name} {calculateAge(rec.patientData.dob)}
-                              </span>
-                              <span className="text-[13px] text-[#64748B]">
-                                {category} - Skrining {formatTime(rec.date)}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Badge Kapsul Slate Teal: "Tervalidasi" */}
-                          <div className="flex items-center gap-3">
-                            <span className="bg-[#3C6E71] text-white text-[12px] font-semibold px-4 py-1.5 rounded-full whitespace-nowrap shadow-xs">
-                              Tervalidasi
-                            </span>
-                            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform hidden sm:block" />
-                          </div>
-                        </motion.div>
-                      );
-                    })
+                    validatedRecords.slice(0, 4).map((rec) => (
+                      <RecordCard key={rec.id} record={rec} onOpen={() => setSelectedRecord(rec)} />
+                    ))
                   )}
                 </div>
               </section>
@@ -534,65 +455,24 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Cari nama atau NIK..."
-                    className="w-full h-10 pl-10 pr-4 bg-white border border-slate-200 rounded-xl text-[14px] text-slate-800 outline-none focus:border-[#2F4156] focus:ring-2 focus:ring-[#2F4156]/10 transition-all placeholder:text-slate-400 shadow-xs"
+                    aria-label="Cari nama atau NIK"
+                    className="w-full h-11 pl-10 pr-4 bg-white border border-slate-200 rounded-xl text-[14px] text-slate-800 outline-none focus:border-[#2F4156] focus:ring-2 focus:ring-[#2F4156]/10 transition-all placeholder:text-slate-400 shadow-xs"
                   />
                 </div>
               </div>
 
               <div className="flex flex-col gap-3">
-                {filteredHistoryRecords.map((rec) => {
-                  const isValidated = rec.validationStatus !== 'pending';
-                  const issuesCount = rec.oralAnalyses.flatMap(
-                    (a) => a.analysisResult?.issues || []
-                  ).length;
-
-                  return (
-                    <motion.div
-                      key={rec.id}
-                      whileHover={{ y: -2, x: 2 }}
-                      whileTap={{ scale: 0.99 }}
-                      transition={{ type: 'spring', stiffness: 450, damping: 28 }}
-                      onClick={() => setSelectedRecord(rec)}
-                      className="bg-white rounded-[20px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_4px_16px_rgba(15,23,42,0.03)] hover:shadow-[0_10px_24px_rgba(15,23,42,0.07)] border border-slate-200/60 hover:border-slate-300 transition-shadow cursor-pointer group"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-full bg-[#486581] text-white font-bold flex items-center justify-center text-[15px] shadow-xs flex-shrink-0">
-                          {initials(rec.patientData.name)}
-                        </div>
-                        <div className="flex flex-col">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-[16px] text-[#0F172A] group-hover:text-[#2F4156] transition-colors">
-                              {rec.patientData.name}
-                            </span>
-                            <span className="text-[12px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-medium">
-                              {calculateAge(rec.patientData.dob)}
-                            </span>
-                          </div>
-                          <span className="text-[13px] text-slate-500 font-mono mt-0.5">
-                            NIK: {rec.patientData.nik} • {rec.patientCategory || 'Anak'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 pt-3 sm:pt-0">
-                        <div className="text-right hidden sm:block">
-                          <span className="text-[12px] text-slate-400 block">
-                            Status Gizi: {rec.healthReport.nutritionResult}
-                          </span>
-                        </div>
-                        {isValidated ? (
-                          <span className="bg-[#3C6E71] text-white text-[12px] font-semibold px-4 py-1.5 rounded-full shadow-xs">
-                            Tervalidasi
-                          </span>
-                        ) : (
-                          <span className="bg-[#4A2020] text-white text-[12px] font-semibold px-4 py-1.5 rounded-full shadow-xs">
-                            {issuesCount} temuan
-                          </span>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })}
+                {filteredHistoryRecords.length === 0 ? (
+                  <div className="bg-white/70 border border-slate-200/60 rounded-[20px] p-6 text-center text-slate-500 text-[14px]">
+                    {searchTerm.trim()
+                      ? `Tidak ada pasien yang cocok dengan "${searchTerm.trim()}".`
+                      : 'Belum ada skrining yang tersimpan.'}
+                  </div>
+                ) : (
+                  filteredHistoryRecords.map((rec) => (
+                    <RecordCard key={rec.id} record={rec} onOpen={() => setSelectedRecord(rec)} detailed />
+                  ))
+                )}
               </div>
             </motion.div>
           )}
@@ -632,6 +512,41 @@ export const ScreeningDashboard = ({ onLogout }: ScreeningDashboardProps) => {
         </>
       )}
       </main>
+
+      {/* =========================================================================
+          NAVIGASI BAWAH (Khusus HP)
+          ========================================================================= */}
+      <nav
+        aria-label="Navigasi utama"
+        className="md:hidden relative z-20 flex-shrink-0 grid grid-cols-4 bg-[#2F4156] text-white px-2 py-1.5 shadow-[0_-6px_20px_rgba(15,23,42,0.14)] select-none"
+      >
+        {NAV_ITEMS.map(({ key, label, icon: Icon }) => {
+          const isActive = activeTab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => handleTabChange(key)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`h-13 rounded-xl flex flex-col items-center justify-center gap-1 text-[12px] transition-colors cursor-pointer focus-visible:outline-white ${
+                isActive ? 'bg-white/15 font-semibold text-white' : 'font-medium text-slate-300'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              {label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setIsNewScreeningOpen(true)}
+          aria-label="Mulai skrining baru"
+          className="h-13 rounded-xl flex flex-col items-center justify-center gap-1 text-[12px] font-semibold bg-white text-[#2F4156] ml-1.5 cursor-pointer focus-visible:outline-white"
+        >
+          <Plus className="w-5 h-5" />
+          Skrining
+        </button>
+      </nav>
 
       {/* =========================================================================
           MODAL SKRINING BARU (Mulai Skrining Baru - Sesuai Figma Langkah 1 dari 3)

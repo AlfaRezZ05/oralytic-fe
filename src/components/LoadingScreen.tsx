@@ -1,6 +1,6 @@
 import { useState, useEffect, type ReactElement } from "react";
 import { motion } from "framer-motion";
-import logo from "../assets/logo.png";
+import logo from "../assets/logo.webp";
 
 interface LoadingScreenProps {
   onComplete: () => void;
@@ -94,7 +94,7 @@ export const LoadingScreen = ({ onComplete }: LoadingScreenProps): ReactElement 
           </div>
 
           <div className="flex items-center justify-between w-full px-1">
-            <p className="font-semibold text-slate-400 text-[11px] tracking-wider uppercase">
+            <p className="font-semibold text-slate-500 text-[11px] tracking-wider uppercase">
               Memuat Data
             </p>
             <p className="font-bold text-[#0F172A] text-[13px] tabular-nums">

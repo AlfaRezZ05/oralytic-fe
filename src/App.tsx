@@ -87,7 +87,7 @@ export function App() {
   };
 
   return (
-    <div className="relative w-full h-screen bg-white font-sans antialiased text-[#1E293B] flex flex-col overflow-hidden">
+    <div className="relative w-full h-dvh bg-white font-sans antialiased text-[#1E293B] flex flex-col overflow-hidden">
       <AnimatePresence mode="wait">
         {currentScreen === "splash" && <SplashScreen key="splash" />}
         {currentScreen === "loading" && (
@@ -106,7 +106,7 @@ export function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full h-screen flex flex-col flex-1 overflow-hidden"
+            className="w-full h-dvh flex flex-col flex-1 overflow-hidden"
           >
             <ScreeningDashboard onLogout={handleLogout} />
           </motion.div>

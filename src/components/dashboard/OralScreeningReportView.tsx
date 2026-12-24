@@ -2,15 +2,16 @@ import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Download,
-  Share2,
+  Copy,
   ShieldCheck,
   Check,
   Edit3,
   ArrowLeft,
   CheckCircle2,
 } from 'lucide-react';
-import type { ScreeningRecord } from '../../types';
-import { saveScreeningRecord } from '../../services/apiService';
+import type { FindingReview, ScreeningRecord } from '../../types';
+import { updateScreeningRecord } from '../../services/apiService';
+import { StatusTag, findingLabel, formatAge, formatScreeningTime } from './ui';
 
 interface ClinicalFindingItem {
   id: string;
@@ -25,7 +26,7 @@ interface ClinicalFindingItem {
 interface OralScreeningReportViewProps {
   record: ScreeningRecord;
   onBack: () => void;
-  onRecordUpdated?: (updated: ScreeningRecord) => void;
+  onRecordUpdated: (updated: ScreeningRecord) => void;
 }
 
 interface NutrientItem {
@@ -103,7 +104,7 @@ const NutrientRadarChart = () => {
 
   return (
     <div className="flex items-center justify-center py-2">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="overflow-visible select-none">
+      <svg viewBox={`0 0 ${size} ${size}`} className="w-full max-w-[320px] h-auto overflow-visible select-none">
         {/* Concentric Pentagons */}
         {levels.map((lvl) => {
           const pts = axes.map((_, i) => getPoint(i, lvl)).map((p) => `${p.x},${p.y}`).join(' ');
@@ -183,103 +184,122 @@ const NutrientRadarChart = () => {
   );
 };
 
+const SampleBadge = () => (
+  <span className="inline-flex items-center rounded-full bg-slate-200/80 px-2.5 py-0.5 text-[11px] font-bold text-[#475569] whitespace-nowrap">
+    Contoh
+  </span>
+);
+
+/** Baris data pertumbuhan: hanya menampilkan ukuran yang relevan dan benar-benar diisi. */
+const getGrowthRows = (record: ScreeningRecord, isPregnant: boolean) => {
+  const { patientData: p, healthReport: h } = record;
+  const cm = (v: string) => (v ? `${v} cm` : 'Tidak diukur');
+  const z = (v: number | null) => (v === null ? undefined : `Z-score ${v.toFixed(2)} SD`);
+
+  if (isPregnant) {
+    return [
+      { label: 'Tinggi badan', value: cm(p.height) },
+      { label: 'Berat badan', value: p.weight ? `${p.weight} kg` : 'Tidak diukur' },
+      { label: 'Lingkar lengan atas', value: cm(p.armCircumference), status: h.lilaStatus },
+      { label: 'Indeks massa tubuh', value: h.bmi === null ? 'Tidak dihitung' : h.bmi.toFixed(1), note: 'Memakai berat saat hamil' },
+    ];
+  }
+  return [
+    { label: 'Tinggi menurut umur', value: cm(p.height), note: z(h.heightForAgeZScore), status: h.heightForAgeZScore === null && h.growthStatus ? h.growthStatus : h.stuntingStatus },
+    { label: 'Berat menurut umur', value: p.weight ? `${p.weight} kg` : 'Tidak diukur', note: z(h.weightForAgeZScore), status: h.weightStatus },
+    { label: 'Berat menurut tinggi', value: p.weight && p.height ? `${p.weight} kg / ${p.height} cm` : 'Tidak dihitung', note: z(h.wastingZScore), status: h.wastingStatus },
+    { label: 'Lingkar lengan atas', value: cm(p.armCircumference), status: p.armCircumference ? h.lilaStatus : undefined },
+    { label: 'Lingkar kepala', value: cm(p.headCircumference) },
+  ];
+};
+
 export const OralScreeningReportView = ({
   record,
   onBack,
   onRecordUpdated,
 }: OralScreeningReportViewProps) => {
-  // Extract or initialize the 3 clinical findings strictly matching Figma
-  const initialFindings: ClinicalFindingItem[] = useMemo(() => {
+  // Temuan berasal dari rekam pasien; keputusan nakes dibaca dari findingReviews yang tersimpan.
+  const findings: ClinicalFindingItem[] = useMemo(() => {
     const issues = record.oralAnalyses.flatMap((a) => a.analysisResult?.issues || []);
-    if (issues.length >= 2) {
-      return issues.map((issue, idx) => {
-        const isHigh =
-          issue.diseaseName.toLowerCase().includes('tinggi') ||
-          issue.diseaseName.toLowerCase().includes('caries') ||
-          idx === 0;
-        return {
-          id: `finding-${idx + 1}`,
-          name: issue.diseaseName,
-          severity: isHigh ? 'Tinggi' : 'Sedang',
-          description: issue.description,
-          percentage: isHigh ? 100 : 80,
-          status: 'pending' as const, // Clear semua di awal, tidak ada yang terpilih otomatis
-        };
-      });
-    }
+    // Rekam lama yang sudah tervalidasi belum punya catatan per temuan
+    const validatedWithoutReviews = record.validationStatus !== 'pending' && !record.findingReviews;
 
-    // Exact 3 items from Figma screenshot
-    return [
-      {
-        id: 'finding-1',
-        name: 'Inflamasi gingiva',
-        severity: 'Tinggi' as const,
-        description:
-          'Kemerahan dan pembengkakan pada marginal gingiva anterior. Pola konsisten dengan gingiva tahap awal hingga sedang',
-        percentage: 100,
-        status: 'pending' as const, // Clear di awal, menunggu validasi user
-      },
-      {
-        id: 'finding-2',
-        name: 'Akumulasi plak',
-        severity: 'Sedang' as const,
-        description:
-          'Biofilm terdeteksi di area servikal dan interproksimal. Kebersihan supra-gingiva perlu ditingkatkan.',
-        percentage: 80,
-        status: 'pending' as const,
-      },
-      {
-        id: 'finding-3',
-        name: 'Erosi enamel ringan',
-        severity: 'Sedang' as const,
-        description:
-          'Permukaan enamel tampak lebih translusen dari normal. Kemungkinan paparan asam berulang',
-        percentage: 80,
-        status: 'pending' as const,
-      },
-      {
-        id: 'finding-4',
-        name: 'Kondisi lidah',
-        severity: 'Normal' as const,
-        description:
-          'Tidak ditemukan geographic tongue atau perubahan warna abnormal',
-        percentage: 10,
-        status: 'pending' as const,
-      },
-    ];
+    return issues.map((issue, idx) => {
+      const id = `finding-${idx + 1}`;
+      const review = record.findingReviews?.[id];
+      const isHigh =
+        issue.diseaseName.toLowerCase().includes('tinggi') ||
+        issue.diseaseName.toLowerCase().includes('caries') ||
+        idx === 0;
+      return {
+        id,
+        name: findingLabel(issue.diseaseName),
+        severity: isHigh ? 'Tinggi' : 'Sedang',
+        description: issue.description,
+        percentage: isHigh ? 100 : 80,
+        status: review?.status ?? (validatedWithoutReviews ? 'approved' : 'pending'),
+        correctionNote: review?.note,
+      };
+    });
   }, [record]);
 
-  const [findings, setFindings] = useState<ClinicalFindingItem[]>(initialFindings);
   const [editingFindingId, setEditingFindingId] = useState<string | null>(null);
   const [correctionInput, setCorrectionInput] = useState('');
   const [isCopied, setIsCopied] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
-  // Counters strictly reflecting the screenshot
   const totalFindings = findings.length;
   const validatedCount = findings.filter((f) => f.status !== 'pending').length;
-  const activeFindingsCount = useMemo(() => {
-    return findings.filter((f) => f.severity !== 'Normal').length || 3;
-  }, [findings]);
+  const isValidated = record.validationStatus !== 'pending';
   const deficiencyCount = 2;
 
-  // Oral health score: base 70, drops if corrections are approved
-  const score = useMemo(() => {
-    let s = 70;
-    findings.forEach((f) => {
-      if (f.status === 'corrected') s -= 5;
-    });
-    return Math.max(0, Math.min(100, s));
-  }, [findings]);
+  // Skor contoh: mulai dari 70, turun 5 untuk setiap temuan yang dikoreksi
+  const score = Math.max(0, 70 - 5 * findings.filter((f) => f.status === 'corrected').length);
 
   // Validation bar progress
-  const validationProgressPercent = totalFindings > 0 ? (validatedCount / totalFindings) * 100 : 0;
+  const validationProgressPercent = isValidated
+    ? 100
+    : totalFindings > 0
+      ? (validatedCount / totalFindings) * 100
+      : 0;
 
   // Handle Actions
+  const saveRecord = async (updated: ScreeningRecord) => {
+    onRecordUpdated(updated);
+    try {
+      await updateScreeningRecord(updated);
+      setSaveError(false);
+    } catch (err) {
+      console.error('Gagal menyimpan validasi:', err);
+      setSaveError(true);
+    }
+  };
+
+  const saveReview = (id: string, review: Omit<FindingReview, 'reviewedAt'>) => {
+    // Sertakan status yang sudah tampil agar rekam lama yang tervalidasi tidak kembali "menunggu"
+    const findingReviews: Record<string, FindingReview> = {};
+    const reviewedAt = new Date().toISOString();
+    findings.forEach((f) => {
+      const existing = record.findingReviews?.[f.id];
+      if (existing) findingReviews[f.id] = existing;
+      else if (f.status !== 'pending') findingReviews[f.id] = { status: f.status, reviewedAt };
+    });
+    findingReviews[id] = { ...review, reviewedAt };
+
+    void saveRecord({
+      ...record,
+      findingReviews,
+      validationStatus: findings.every((f) => findingReviews[f.id]) ? 'validated' : 'pending',
+    });
+  };
+
   const handleApprove = (id: string) => {
-    setFindings((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status: 'approved' } : item))
-    );
-    syncRecordUpdate();
+    if (editingFindingId === id) setEditingFindingId(null);
+    saveReview(id, { status: 'approved' });
+  };
+
+  const handleValidateWithoutFindings = () => {
+    void saveRecord({ ...record, validationStatus: 'validated' });
   };
 
   const handleOpenCorrection = (id: string) => {
@@ -289,38 +309,24 @@ export const OralScreeningReportView = ({
   };
 
   const handleSaveCorrection = (id: string) => {
-    setFindings((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-            ...item,
-            status: 'corrected',
-            correctionNote: correctionInput.trim() || 'Koreksi klinis disesuaikan',
-          }
-          : item
-      )
-    );
+    saveReview(id, { status: 'corrected', note: correctionInput.trim() });
     setEditingFindingId(null);
     setCorrectionInput('');
-    syncRecordUpdate();
   };
 
-  const syncRecordUpdate = () => {
-    const updated: ScreeningRecord = {
-      ...record,
-      validationStatus: validatedCount >= totalFindings - 1 ? 'validated' : 'pending',
-    };
-    saveScreeningRecord(updated).catch(() => { });
-    if (onRecordUpdated) onRecordUpdated(updated);
-  };
-
-  const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(
-        `Laporan Skrining Oral: ${record.patientData.name} - ID ${record.id}`
-      );
+  const handleCopySummary = async () => {
+    const lines = [
+      `Laporan Skrining Oral: ${record.patientData.name} (ID ${record.id})`,
+      `Diperiksa: ${formatScreeningTime(record.date)}`,
+      `Status: ${isValidated ? 'Tervalidasi' : 'Menunggu validasi'}`,
+      ...findings.map((f) => `- ${f.name}${f.correctionNote ? ` (koreksi: ${f.correctionNote})` : ''}`),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
+    } catch (err) {
+      console.error('Gagal menyalin ringkasan:', err);
     }
   };
 
@@ -328,24 +334,16 @@ export const OralScreeningReportView = ({
     window.print();
   };
 
-  // Helper age format
-  const patientAge = useMemo(() => {
-    if (!record.patientData.dob) return '7 tahun';
-    const birth = new Date(record.patientData.dob);
-    const now = new Date();
-    let age = now.getFullYear() - birth.getFullYear();
-    const m = now.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
-    return `${Math.max(1, age)} tahun`;
-  }, [record.patientData.dob]);
-
   const genderLabel = record.patientData.gender === 'Female' ? 'P' : 'L';
   const categoryLabel =
     record.patientCategory ||
     (record.patientData.pregnancyStatus === 'Pregnant' ? 'Ibu Hamil' : 'Anak');
 
+  const isPregnant = categoryLabel === 'Ibu Hamil';
+  const growthRows = getGrowthRows(record, isPregnant);
+
   return (
-    <div className="relative min-h-full w-full pb-16 pt-1 select-none">
+    <div className="relative min-h-full w-full pb-10 sm:pb-16 pt-1">
       {/* Top Bar Kembali & Status Copy */}
       <div className="mb-4 flex items-center justify-between">
         <button
@@ -359,7 +357,7 @@ export const OralScreeningReportView = ({
 
         {isCopied && (
           <span className="text-[12px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg">
-            Tautan laporan berhasil disalin!
+            Ringkasan laporan disalin
           </span>
         )}
       </div>
@@ -367,16 +365,16 @@ export const OralScreeningReportView = ({
       {/* =========================================================================
           HEADER: LAPORAN SKRINING ORAL
           ========================================================================= */}
-      <header className="mb-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+      <header className="mb-5 sm:mb-6 flex items-start justify-between gap-4">
         <div>
-          <span className="text-[13px] font-bold tracking-[0.14em] text-[#64748B] uppercase block mb-1 font-sans">
+          <span className="text-[13px] font-bold tracking-[0.14em] text-[#475569] uppercase block mb-1">
             LAPORAN SKRINING ORAL
           </span>
-          <h1 className="text-[30px] sm:text-[34px] font-bold text-[#0F172A] tracking-tight leading-tight">
-            {record.patientData.name || 'Nama Pasien'} ({genderLabel}),
+          <h1 className="text-[25px] sm:text-[34px] font-bold text-[#0F172A] tracking-tight leading-tight">
+            {record.patientData.name || 'Nama Pasien'} ({genderLabel})
           </h1>
-          <p className="mt-1 text-[14px] text-[#64748B] font-medium">
-            {patientAge} - {categoryLabel} - ID {record.id || 'SN-xxxxxxxxx-xxx'}
+          <p className="mt-1 text-[14px] text-[#475569] font-medium">
+            {formatAge(record.patientData.dob, 'long')} · {categoryLabel} · {formatScreeningTime(record.date)} · ID {record.id}
           </p>
         </div>
 
@@ -387,8 +385,9 @@ export const OralScreeningReportView = ({
             whileTap={{ scale: 0.95 }}
             type="button"
             onClick={handleDownload}
-            title="Unduh / Cetak Laporan"
-            className="w-10 h-10 rounded-xl bg-white border border-slate-200/90 shadow-xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
+            title="Unduh atau cetak laporan"
+            aria-label="Unduh atau cetak laporan"
+            className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 shadow-xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
           >
             <Download className="w-4 h-4 text-[#334155]" />
           </motion.button>
@@ -397,14 +396,26 @@ export const OralScreeningReportView = ({
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             type="button"
-            onClick={handleShare}
-            title="Bagikan Tautan Laporan"
-            className="w-10 h-10 rounded-xl bg-white border border-slate-200/90 shadow-xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
+            onClick={handleCopySummary}
+            title="Salin ringkasan laporan"
+            aria-label="Salin ringkasan laporan"
+            className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 shadow-xs flex items-center justify-center text-[#0F172A] hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
           >
-            <Share2 className="w-4 h-4 text-[#334155]" />
+            <Copy className="w-4 h-4 text-[#334155]" />
           </motion.button>
         </div>
       </header>
+
+      {saveError && (
+        <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-red-700">
+          Validasi belum tersimpan di perangkat ini. Kosongkan ruang penyimpanan browser, lalu ulangi.
+        </p>
+      )}
+
+      <p className="mb-4 rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-[13px] leading-relaxed text-[#475569]">
+        <strong className="font-semibold text-[#0F172A]">Mode demo.</strong> Analisis AI belum terhubung. Temuan, tingkat
+        keparahan, dan bagian berlabel Contoh bukan hasil pemeriksaan pasien.
+      </p>
 
       {/* =========================================================================
           TOP METRIC CARD (Skor kesehatan oral, Temuan Aktif / Defisiensi, Tervalidasi)
@@ -413,12 +424,12 @@ export const OralScreeningReportView = ({
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        className="mb-6 rounded-[24px] bg-white p-6 sm:p-7 shadow-[0_4px_24px_rgba(15,23,42,0.03)] border border-slate-200/80 grid grid-cols-1 md:grid-cols-[1.6fr_1fr_1fr] gap-6 items-center divide-y md:divide-y-0 md:divide-x divide-slate-200/80"
+        className="mb-6 rounded-[24px] bg-white p-5 sm:p-7 shadow-[0_4px_24px_rgba(15,23,42,0.03)] border border-slate-200/80 grid grid-cols-2 md:grid-cols-[1.6fr_1fr_1fr] gap-x-4 gap-y-5 md:gap-6 md:items-center md:divide-x divide-slate-200/80"
       >
         {/* Kolom 1: Circular Gauge & Skor Kesehatan Oral */}
-        <div className="flex items-center gap-5 sm:gap-6 pr-0 md:pr-4">
+        <div className="col-span-2 md:col-span-1 flex items-center gap-4 sm:gap-6 pr-0 md:pr-4">
           {/* Gauge Circular Ring */}
-          <div className="relative w-28 h-28 flex-shrink-0 flex items-center justify-center">
+          <div className="relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 flex items-center justify-center">
             <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 100 100">
               {/* Background Track */}
               <circle
@@ -457,8 +468,15 @@ export const OralScreeningReportView = ({
 
           {/* Teks Penjelasan Skor */}
           <div className="flex flex-col items-start gap-1">
-            <span className="bg-[#D7EFE1] text-[#1E5631] text-[12px] font-semibold px-3 py-0.5 rounded-full inline-block">
-              Perlu Diperhatikan
+            <span className="flex flex-wrap items-center gap-1.5">
+              {record.healthReport.oralResult === 'Healthy' ? (
+                <span className="bg-[#D7EFE1] text-[#1E5631] text-[12px] font-semibold px-3 py-0.5 rounded-full">Sehat</span>
+              ) : (
+                <span className="bg-[#FAF0D7] text-[#6B4E12] text-[12px] font-semibold px-3 py-0.5 rounded-full">
+                  Perlu Diperhatikan
+                </span>
+              )}
+              <SampleBadge />
             </span>
             <h2 className="text-[18px] sm:text-[19px] font-bold text-[#0F172A] leading-tight">
               Skor kesehatan oral
@@ -470,13 +488,13 @@ export const OralScreeningReportView = ({
         </div>
 
         {/* Kolom 2: Temuan Aktif & Defisiensi */}
-        <div className="pt-5 md:pt-0 px-0 md:px-6 flex flex-col items-center justify-center text-center gap-1">
+        <div className="border-t border-slate-200/80 md:border-t-0 pt-5 md:pt-0 px-0 md:px-6 flex flex-col items-center justify-center text-center gap-1">
           <span className="text-[14px] font-medium text-[#64748B]">Temuan Aktif</span>
           <span className="text-[32px] sm:text-[36px] font-bold text-[#0F172A] leading-none my-1">
-            {activeFindingsCount}
+            {totalFindings}
           </span>
-          <span className="text-[14px] font-medium text-[#64748B]">
-            Defisiensi
+          <span className="flex items-center gap-1.5 text-[14px] font-medium text-[#64748B]">
+            Defisiensi <SampleBadge />
           </span>
           <span className="text-[32px] sm:text-[36px] font-bold text-[#0F172A] leading-none my-1">
             {deficiencyCount}
@@ -484,15 +502,16 @@ export const OralScreeningReportView = ({
         </div>
 
         {/* Kolom 3: Tervalidasi */}
-        <div className="pt-5 md:pt-0 pl-0 md:pl-6 flex flex-col items-center justify-center text-center gap-1">
+        <div className="border-t border-slate-200/80 md:border-t-0 pt-5 md:pt-0 pl-0 md:pl-6 flex flex-col items-center justify-center text-center gap-1">
           <span className="text-[14px] font-medium text-[#64748B]">Tervalidasi</span>
           <motion.span
             key={validatedCount}
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="text-[52px] sm:text-[58px] font-black text-[#0F172A] leading-none mt-2"
+            className="text-[40px] sm:text-[58px] font-black text-[#0F172A] leading-none mt-2"
           >
             {validatedCount}
+            <span className="text-[20px] font-bold text-[#64748B]">/{totalFindings}</span>
           </motion.span>
         </div>
       </motion.section>
@@ -504,16 +523,18 @@ export const OralScreeningReportView = ({
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.08, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        className="mb-7 rounded-[20px] bg-[#FAF0D7] border border-[#E9DCB8] p-5 sm:p-6 shadow-xs flex flex-col gap-3"
+        className="mb-7 rounded-[20px] bg-[#FAF0D7] border border-[#E9DCB8] p-4 sm:p-6 shadow-xs flex flex-col gap-3"
       >
         <div className="flex items-start gap-3">
           <ShieldCheck className="w-5 h-5 text-[#4A3B18] flex-shrink-0 mt-0.5" />
           <div className="flex flex-col">
             <h3 className="text-[16px] sm:text-[17px] font-bold text-[#2A2415] leading-tight">
-              Menunggu validasi Anda
+              {isValidated ? 'Laporan sudah tervalidasi' : 'Menunggu validasi Anda'}
             </h3>
             <p className="mt-1 text-[13px] sm:text-[14px] text-[#55482D] leading-relaxed">
-              Setiap temuan harus disetujui atau dikoreksi sebelum laporan bisa dikirim. AI hanya membantu memberikan indikasi awal
+              {isValidated
+                ? 'Keputusan Anda tersimpan di perangkat ini dan masih bisa diubah.'
+                : 'Setiap temuan harus disetujui atau dikoreksi sebelum laporan bisa dikirim. AI hanya membantu memberikan indikasi awal.'}
             </p>
           </div>
         </div>
@@ -542,6 +563,20 @@ export const OralScreeningReportView = ({
         </h2>
 
         <div className="flex flex-col gap-4">
+          {totalFindings === 0 && (
+            <div className="rounded-[22px] bg-white p-5 sm:p-6 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <p className="text-[14px] text-[#475569]">Tidak ada temuan klinis pada skrining ini.</p>
+              {!isValidated && (
+                <button
+                  type="button"
+                  onClick={handleValidateWithoutFindings}
+                  className="h-11 px-6 rounded-xl bg-[#2F4156] text-white text-[13px] font-semibold hover:bg-[#1E2B38] transition-colors cursor-pointer"
+                >
+                  Validasi tanpa temuan
+                </button>
+              )}
+            </div>
+          )}
           {findings.map((item, index) => {
             const isApproved = item.status === 'approved';
             const isCorrected = item.status === 'corrected';
@@ -596,6 +631,12 @@ export const OralScreeningReportView = ({
                   {item.description}
                 </p>
 
+                {item.correctionNote && (
+                  <p className="-mt-2 mb-4 rounded-xl bg-amber-50 border border-amber-200/80 px-3.5 py-2.5 text-[13px] text-[#63482C]">
+                    <span className="font-semibold">Catatan koreksi:</span> {item.correctionNote}
+                  </p>
+                )}
+
                 {/* Bar Persentase Temuan Sesuai Figma */}
                 <div className="flex items-center gap-3.5 mb-5">
                   <div className="h-1.5 flex-1 bg-slate-200 rounded-full overflow-hidden">
@@ -618,7 +659,7 @@ export const OralScreeningReportView = ({
                     whileTap={{ scale: 0.97 }}
                     type="button"
                     onClick={() => handleApprove(item.id)}
-                    className={`px-8 py-2 rounded-xl text-[13px] font-bold transition-all cursor-pointer shadow-xs ${isApproved
+                    className={`h-11 flex-1 sm:flex-none px-8 rounded-xl text-[13px] font-bold transition-all cursor-pointer shadow-xs ${isApproved
                       ? 'bg-[#1E5631] text-white shadow-sm'
                       : 'bg-[#C6EBD0] text-[#1E5631] hover:bg-[#B5E4C1]'
                       }`}
@@ -631,7 +672,7 @@ export const OralScreeningReportView = ({
                     whileTap={{ scale: 0.97 }}
                     type="button"
                     onClick={() => handleOpenCorrection(item.id)}
-                    className={`px-8 py-2 rounded-xl text-[13px] font-bold transition-all cursor-pointer shadow-xs ${isCorrected
+                    className={`h-11 flex-1 sm:flex-none px-8 rounded-xl text-[13px] font-bold transition-all cursor-pointer shadow-xs ${isCorrected
                       ? 'bg-[#63482C] text-white shadow-sm'
                       : 'bg-[#EDDBCA] text-[#63482C] hover:bg-[#E3CCB7]'
                       }`}
@@ -653,13 +694,15 @@ export const OralScreeningReportView = ({
                         type="text"
                         value={correctionInput}
                         onChange={(e) => setCorrectionInput(e.target.value)}
-                        placeholder="Tulis catatan koreksi klinis dokter..."
+                        placeholder="Tulis catatan koreksi klinis..."
+                        aria-label={`Catatan koreksi untuk ${item.name}`}
                         className="flex-1 h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] text-slate-800 outline-none focus:border-[#2F4156] focus:ring-2 focus:ring-[#2F4156]/10"
                       />
                       <button
                         type="button"
                         onClick={() => handleSaveCorrection(item.id)}
-                        className="h-10 px-4 rounded-xl bg-[#2F4156] text-white text-[13px] font-semibold hover:bg-[#1E2B38] transition-colors cursor-pointer"
+                        disabled={!correctionInput.trim()}
+                        className="disabled:opacity-50 disabled:cursor-not-allowed h-10 px-4 rounded-xl bg-[#2F4156] text-white text-[13px] font-semibold hover:bg-[#1E2B38] transition-colors cursor-pointer"
                       >
                         Simpan Koreksi
                       </button>
@@ -683,8 +726,8 @@ export const OralScreeningReportView = ({
           BAGIAN B : PROFIL NUTRISI (Radar Chart & Indikator Nutrisi Sesuai Figma)
           ========================================================================= */}
       <section className="flex flex-col gap-4 mt-6">
-        <h2 className="text-[20px] sm:text-[22px] font-bold text-[#0F172A] tracking-tight">
-          Bagian B : Profil Nutrisi
+        <h2 className="flex items-center gap-2.5 text-[20px] sm:text-[22px] font-bold text-[#0F172A] tracking-tight">
+          Bagian B : Profil Nutrisi <SampleBadge />
         </h2>
 
         <div className="rounded-[26px] bg-white p-6 sm:p-8 shadow-[0_4px_24px_rgba(15,23,42,0.03)] border border-slate-200/80 flex flex-col gap-7">
@@ -728,8 +771,39 @@ export const OralScreeningReportView = ({
         </div>
       </section>
 
+      {/* =========================================================================
+          BAGIAN C : DATA PERTUMBUHAN (dari ukuran yang diisi pada formulir)
+          ========================================================================= */}
+      <section className="flex flex-col gap-4 mt-6">
+        <h2 className="text-[20px] sm:text-[22px] font-bold text-[#0F172A] tracking-tight">
+          {isPregnant ? 'Bagian C : Status Gizi Ibu' : 'Bagian C : Data Pertumbuhan'}
+        </h2>
+
+        {!isPregnant && (
+          <p className="rounded-xl border border-[#E9DCB8] bg-[#FAF0D7] px-4 py-3 text-[13px] leading-relaxed text-[#55482D]">
+            <strong className="font-semibold text-[#2A2415]">Jangan dipakai untuk menentukan stunting.</strong> Tabel acuan
+            aplikasi belum sesuai standar WHO, sehingga anak stunting bisa terbaca normal. Cocokkan dengan tabel resmi.
+          </p>
+        )}
+
+        <dl className="rounded-[26px] bg-white px-5 sm:px-8 py-2 shadow-[0_4px_24px_rgba(15,23,42,0.03)] border border-slate-200/80 divide-y divide-slate-100">
+          {growthRows.map((row) => (
+            <div key={row.label} className="py-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div>
+                <dt className="text-[13px] text-[#64748B]">{row.label}</dt>
+                <dd className="text-[16px] font-bold text-[#0F172A] tabular-nums">
+                  {row.value}
+                  {row.note && <span className="ml-2 text-[13px] font-medium text-[#64748B]">{row.note}</span>}
+                </dd>
+              </div>
+              {row.status && <StatusTag status={row.status} />}
+            </div>
+          ))}
+        </dl>
+      </section>
+
       {/* Footer Navigasi Selesai Validasi */}
-      {validatedCount === totalFindings && (
+      {isValidated && (
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -740,8 +814,8 @@ export const OralScreeningReportView = ({
               <Check className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
-              <h4 className="font-bold text-[15px] text-[#0F172A]">Seluruh temuan telah divalidasi!</h4>
-              <p className="text-[13px] text-slate-500">Laporan skrining ini siap disimpan secara resmi ke rekam medis.</p>
+              <h4 className="font-bold text-[15px] text-[#0F172A]">Laporan sudah divalidasi</h4>
+              <p className="text-[13px] text-slate-500">Hasil validasi tersimpan di perangkat ini. Pengiriman ke rekam medis belum tersedia.</p>
             </div>
           </div>
 
@@ -750,7 +824,7 @@ export const OralScreeningReportView = ({
             onClick={onBack}
             className="px-6 py-2.5 rounded-xl bg-[#2F4156] text-white font-semibold text-[13px] hover:bg-[#1E2B38] transition-colors cursor-pointer self-start sm:self-auto"
           >
-            Selesai & Tutup Laporan
+            Tutup laporan
           </button>
         </motion.div>
       )}

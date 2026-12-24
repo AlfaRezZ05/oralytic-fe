@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { motion } from "framer-motion";
-import logo from "../assets/logo.png";
+import logo from "../assets/logo.webp";
 
 export const SplashScreen = (): ReactElement => {
   return (

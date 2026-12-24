@@ -120,7 +120,7 @@ export const OnboardingSteps = ({ onFinish }: OnboardingStepsProps): ReactElemen
                 transition={{ duration: 0.4, ease: "easeInOut" }}
               />
             </div>
-            <span className="text-[12px] text-slate-400 font-medium tracking-wide uppercase">
+            <span className="text-[12px] text-slate-500 font-medium tracking-wide uppercase">
               Langkah {currentStep.id} dari {ONBOARDING_DATA.length}
             </span>
           </div>

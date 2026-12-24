@@ -104,6 +104,13 @@ export interface HealthReportData {
     recommendations: string[];
 }
 
+/** Keputusan nakes atas satu temuan AI. */
+export interface FindingReview {
+    status: 'approved' | 'corrected';
+    note?: string;
+    reviewedAt: string;
+}
+
 export interface ScreeningRecord {
     id: string;
     date: string;
@@ -116,6 +123,8 @@ export interface ScreeningRecord {
         analysisResult: OralAnalysisResult;
     }[];
     healthReport: HealthReportData;
+    /** Kunci: ID temuan pada laporan, misalnya "finding-1". */
+    findingReviews?: Record<string, FindingReview>;
 }
 
 // Backend Integration Types

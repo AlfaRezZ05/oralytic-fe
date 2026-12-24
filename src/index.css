@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
 @layer base {
   :root {
     --foundation-blueblue-200: #c8d9e6; /* rgba(159, 168, 177, 1) or #c8d9e6 as shown in text color */
@@ -16,7 +20,7 @@
     outline: none;
   }
   button:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.25);
+    outline: 2px solid #4A7285;
     outline-offset: 2px;
   }
   body {

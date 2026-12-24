@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
-import logoImage from "../assets/logo.png";
+import logoImage from "../assets/logo.webp";
 
 import { loginWithBackend } from "../services/apiService";
 
@@ -16,6 +16,7 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps): ReactElement => {
   const [loginEmail, setLoginEmail] = useState("nakes.rsa@sonri.test");
   const [loginPassword, setLoginPassword] = useState("password");
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [showResetHelp, setShowResetHelp] = useState(false);
 
   // Register state
   const [firstName, setFirstName] = useState("");
@@ -145,10 +146,12 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps): ReactElement => {
 
                   {/* Input Email */}
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
+                    <label htmlFor="login-email" className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
                       Email
                     </label>
                     <input 
+                      id="login-email"
+                      autoComplete="username"
                       type="email" 
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
@@ -160,10 +163,12 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps): ReactElement => {
 
                   {/* Input Kata Sandi */}
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
+                    <label htmlFor="login-password" className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
                       Kata Sandi
                     </label>
                     <input 
+                      id="login-password"
+                      autoComplete="current-password"
                       type="password" 
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
@@ -193,13 +198,20 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps): ReactElement => {
                 </form>
 
                 {/* Lupa Kata Sandi */}
-                <div className="flex justify-end pt-1">
+                <div className="flex flex-col items-end gap-2 pt-1">
                   <button 
                     type="button" 
+                    onClick={() => setShowResetHelp((shown) => !shown)}
+                    aria-expanded={showResetHelp}
                     className="text-[12px] font-semibold text-[#2F4156] hover:underline transition-colors cursor-pointer"
                   >
                     Lupa kata sandi?
                   </button>
+                  {showResetHelp && (
+                    <p className="w-full rounded-xl bg-slate-100 px-4 py-3 text-[13px] text-[#475569] leading-relaxed">
+                      Kata sandi belum bisa diatur ulang lewat aplikasi. Hubungi admin fasilitas kesehatan Anda.
+                    </p>
+                  )}
                 </div>
               </motion.div>
             ) : (
@@ -216,10 +228,12 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps): ReactElement => {
                   {/* 1. Nama depan & belakang */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
+                      <label htmlFor="daftar-nama-depan" className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
                         Nama Depan <span className="text-red-500">*</span>
                       </label>
                       <input 
+                        id="daftar-nama-depan"
+                        autoComplete="given-name"
                         type="text" 
                         required
                         value={firstName}
@@ -229,10 +243,12 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps): ReactElement => {
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
+                      <label htmlFor="daftar-nama-belakang" className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
                         Nama Belakang
                       </label>
                       <input 
+                        id="daftar-nama-belakang"
+                        autoComplete="family-name"
                         type="text" 
                         value={lastName}
                         onChange={(e) => setLastName(e.target.value)}
@@ -245,12 +261,13 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps): ReactElement => {
                   {/* 2. Nomor STR */}
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between ml-1">
-                      <label className="text-[12px] font-bold text-[#334155] tracking-wider uppercase">
+                      <label htmlFor="daftar-str" className="text-[12px] font-bold text-[#334155] tracking-wider uppercase">
                         Nomor STR (Surat Tanda Registrasi) <span className="text-red-500">*</span>
                       </label>
                       <span className="text-[11px] text-slate-400">16 digit</span>
                     </div>
                     <input 
+                      id="daftar-str"
                       type="text" 
                       required
                       value={strNumber}
@@ -263,10 +280,11 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps): ReactElement => {
 
                   {/* 3. Fasilitas Kesehatan */}
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
+                    <label htmlFor="daftar-faskes" className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
                       Fasilitas Kesehatan <span className="text-red-500">*</span>
                     </label>
                     <input 
+                      id="daftar-faskes"
                       type="text" 
                       required
                       value={healthFacility}
@@ -278,10 +296,12 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps): ReactElement => {
 
                   {/* 4. Email */}
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
+                    <label htmlFor="daftar-email" className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
                       Email <span className="text-red-500">*</span>
                     </label>
                     <input 
+                      id="daftar-email"
+                      autoComplete="email"
                       type="email" 
                       required
                       value={registerEmail}
@@ -293,10 +313,12 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps): ReactElement => {
 
                   {/* 5. Kata Sandi */}
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
+                    <label htmlFor="daftar-password" className="text-[12px] font-bold text-[#334155] ml-1 tracking-wider uppercase">
                       Kata Sandi <span className="text-red-500">*</span>
                     </label>
                     <input 
+                      id="daftar-password"
+                      autoComplete="new-password"
                       type="password" 
                       required
                       minLength={6}

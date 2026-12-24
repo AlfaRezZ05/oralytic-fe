@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Edit3,
@@ -19,6 +19,75 @@ interface ProfileSettingsViewProps {
   onLogout: () => void;
   onUpdateProfile?: (updated: { name: string; email: string; strNumber: string }) => void;
 }
+
+const RowText = ({ title, description, tone = 'default' }: { title: string; description: string; tone?: 'default' | 'danger' }) => (
+  <span className="flex flex-col">
+    <span
+      className={`font-bold text-[14px] sm:text-[15px] transition-colors ${
+        tone === 'danger' ? 'text-[#C22F31] group-hover:text-red-700' : 'text-[#0F172A] group-hover:text-[#2F4156]'
+      }`}
+    >
+      {title}
+    </span>
+    <span className="text-[13px] text-slate-500 mt-0.5">{description}</span>
+  </span>
+);
+
+const SettingToggle = ({
+  title,
+  description,
+  enabled,
+  onChange,
+}: {
+  title: string;
+  description: string;
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+}) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={enabled}
+    onClick={() => onChange(!enabled)}
+    className="w-full text-left flex items-center justify-between gap-4 cursor-pointer group py-1 rounded-lg"
+  >
+    <RowText title={title} description={description} />
+    <span
+      className={`w-11 h-6 flex-shrink-0 flex items-center rounded-full p-1 transition-colors ${
+        enabled ? 'bg-[#2F4156]' : 'bg-slate-300'
+      }`}
+    >
+      <motion.span
+        layout
+        transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+        className={`block bg-white w-4 h-4 rounded-full shadow-md ${enabled ? 'ml-auto' : ''}`}
+      />
+    </span>
+  </button>
+);
+
+const ActionRow = ({
+  title,
+  description,
+  icon,
+  onClick,
+  tone,
+}: {
+  title: string;
+  description: string;
+  icon: ReactNode;
+  onClick: () => void;
+  tone?: 'default' | 'danger';
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="w-full text-left flex items-center justify-between gap-4 cursor-pointer group py-1 rounded-lg"
+  >
+    <RowText title={title} description={description} tone={tone} />
+    {icon}
+  </button>
+);
 
 export const ProfileSettingsView = ({
   userName,
@@ -131,7 +200,7 @@ export const ProfileSettingsView = ({
   };
 
   return (
-    <div className="relative min-h-full w-full pb-20 pt-2 select-none">
+    <div className="relative min-h-full w-full pb-8 md:pb-20 pt-2">
       {/* Title (hanya ditampilkan di view mode) */}
       {!isEditing && (
         <h1 className="text-[28px] sm:text-[32px] font-bold text-[#0F172A] tracking-tight mb-5">
@@ -203,10 +272,11 @@ export const ProfileSettingsView = ({
                 {/* Row 1: Nama Depan & Nama Belakang */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="flex flex-col">
-                    <label className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
+                    <label htmlFor="profil-nama-depan" className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
                       NAMA DEPAN
                     </label>
                     <input
+                      id="profil-nama-depan"
                       type="text"
                       value={firstNameInput}
                       onChange={(e) => setFirstNameInput(e.target.value)}
@@ -216,10 +286,11 @@ export const ProfileSettingsView = ({
                     />
                   </div>
                   <div className="flex flex-col">
-                    <label className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
+                    <label htmlFor="profil-nama-belakang" className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
                       NAMA BELAKANG
                     </label>
                     <input
+                      id="profil-nama-belakang"
                       type="text"
                       value={lastNameInput}
                       onChange={(e) => setLastNameInput(e.target.value)}
@@ -231,10 +302,11 @@ export const ProfileSettingsView = ({
 
                 {/* Row 2: Nomor STR */}
                 <div className="flex flex-col">
-                  <label className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
+                  <label htmlFor="profil-nomor-str" className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
                     NOMOR STR
                   </label>
                   <input
+                    id="profil-nomor-str"
                     type="text"
                     value={editStrInput}
                     onChange={(e) => setEditStrInput(e.target.value.replace(/\D/g, ''))}
@@ -247,10 +319,11 @@ export const ProfileSettingsView = ({
 
                 {/* Row 3: Fasilitas Kesehatan */}
                 <div className="flex flex-col">
-                  <label className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
+                  <label htmlFor="profil-fasilitas-kesehatan" className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
                     FASILITAS KESEHATAN
                   </label>
                   <input
+                    id="profil-fasilitas-kesehatan"
                     type="text"
                     value={editFacilityInput}
                     onChange={(e) => setEditFacilityInput(e.target.value)}
@@ -261,10 +334,11 @@ export const ProfileSettingsView = ({
 
                 {/* Row 4: Email */}
                 <div className="flex flex-col">
-                  <label className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
+                  <label htmlFor="profil-email" className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
                     EMAIL
                   </label>
                   <input
+                    id="profil-email"
                     type="email"
                     value={editEmailInput}
                     onChange={(e) => setEditEmailInput(e.target.value)}
@@ -276,10 +350,11 @@ export const ProfileSettingsView = ({
 
                 {/* Row 5: Kata Sandi */}
                 <div className="flex flex-col">
-                  <label className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
+                  <label htmlFor="profil-kata-sandi" className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5">
                     KATA SANDI
                   </label>
                   <input
+                    id="profil-kata-sandi"
                     type="password"
                     value={editPasswordInput}
                     onChange={(e) => setEditPasswordInput(e.target.value)}
@@ -320,7 +395,7 @@ export const ProfileSettingsView = ({
           <>
             {/* CARD 2: PENEMPATAN */}
             <section className="bg-white rounded-[24px] p-6 shadow-xs border border-slate-200/80 flex flex-col">
-              <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+              <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                 PENEMPATAN
               </span>
               <div className="h-px bg-slate-200/80 mt-2 mb-4" />
@@ -330,7 +405,7 @@ export const ProfileSettingsView = ({
                 <span className="font-bold text-[15px] text-[#0F172A] font-mono tracking-wide">
                   {strNumber}
                 </span>
-                <span className="text-[13px] text-slate-400 mt-0.5">Nomor STR</span>
+                <span className="text-[13px] text-slate-500 mt-0.5">Nomor STR</span>
               </div>
 
               <div className="h-px bg-slate-100 my-4" />
@@ -340,7 +415,7 @@ export const ProfileSettingsView = ({
                 <span className="font-bold text-[15px] text-[#0F172A]">
                   {roleLabel} {facilityName ? `• ${facilityName}` : ''}
                 </span>
-                <span className="text-[13px] text-slate-400 mt-0.5">
+                <span className="text-[13px] text-slate-500 mt-0.5">
                   Peran : dapat memvalidasi laporan
                 </span>
               </div>
@@ -348,161 +423,68 @@ export const ProfileSettingsView = ({
 
             {/* CARD 3: PENGATURAN */}
             <section className="bg-white rounded-[24px] p-6 shadow-xs border border-slate-200/80 flex flex-col">
-              <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+              <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                 PENGATURAN
               </span>
               <div className="h-px bg-slate-200/80 mt-2 mb-4" />
 
-              {/* Item 1: Pengingat validasi */}
-              <div
-                onClick={() => setReminderEnabled(!reminderEnabled)}
-                className="flex items-center justify-between cursor-pointer group py-1"
-              >
-                <div className="flex flex-col">
-                  <span className="font-bold text-[14px] sm:text-[15px] text-[#0F172A] group-hover:text-[#2F4156] transition-colors">
-                    Pengingat validasi
-                  </span>
-                  <span className="text-[13px] text-slate-400 mt-0.5">
-                    Notifikasi saat ada laporan menunggu
-                  </span>
-                </div>
-
-                {/* Toggle Switch */}
-                <div
-                  className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors ${
-                    reminderEnabled ? 'bg-[#2F4156]' : 'bg-slate-200'
-                  }`}
-                >
-                  <motion.div
-                    layout
-                    transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                    className={`bg-white w-4 h-4 rounded-full shadow-md ${
-                      reminderEnabled ? 'ml-auto' : ''
-                    }`}
-                  />
-                </div>
-              </div>
+              <SettingToggle
+                title="Pengingat validasi"
+                description="Notifikasi saat ada laporan menunggu"
+                enabled={reminderEnabled}
+                onChange={setReminderEnabled}
+              />
 
               <div className="h-px bg-slate-100 my-4" />
 
-              {/* Item 2: Simpan hasil foto ke dalam perangkat */}
-              <div
-                onClick={() => setSavePhotosDevice(!savePhotosDevice)}
-                className="flex items-center justify-between cursor-pointer group py-1"
-              >
-                <div className="flex flex-col">
-                  <span className="font-bold text-[14px] sm:text-[15px] text-[#0F172A] group-hover:text-[#2F4156] transition-colors">
-                    Simpan hasil foto ke dalam perangkat
-                  </span>
-                  <span className="text-[13px] text-slate-400 mt-0.5">
-                    {savePhotosDevice
-                      ? 'Aktif - foto disimpan lokal di memori perangkat'
-                      : 'Nonaktif - foto hanya dikirim ke server lalu dihapus'}
-                  </span>
-                </div>
-
-                <div
-                  className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors ${
-                    savePhotosDevice ? 'bg-[#2F4156]' : 'bg-slate-200'
-                  }`}
-                >
-                  <motion.div
-                    layout
-                    transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                    className={`bg-white w-4 h-4 rounded-full shadow-md ${
-                      savePhotosDevice ? 'ml-auto' : ''
-                    }`}
-                  />
-                </div>
-              </div>
+              <SettingToggle
+                title="Simpan hasil foto ke dalam perangkat"
+                description={
+                  savePhotosDevice
+                    ? 'Aktif - foto disimpan lokal di memori perangkat'
+                    : 'Nonaktif - foto hanya dikirim ke server lalu dihapus'
+                }
+                enabled={savePhotosDevice}
+                onChange={setSavePhotosDevice}
+              />
 
               <div className="h-px bg-slate-100 my-4" />
 
-              {/* Item 3: Mode hemat data */}
-              <div
-                onClick={() => setDataSaverEnabled(!dataSaverEnabled)}
-                className="flex items-center justify-between cursor-pointer group py-1"
-              >
-                <div className="flex flex-col">
-                  <span className="font-bold text-[14px] sm:text-[15px] text-[#0F172A] group-hover:text-[#2F4156] transition-colors">
-                    Mode hemat data
-                  </span>
-                  <span className="text-[13px] text-slate-400 mt-0.5">
-                    Kompres foto sebelum diunggah
-                  </span>
-                </div>
-
-                <div
-                  className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors ${
-                    dataSaverEnabled ? 'bg-[#2F4156]' : 'bg-slate-200'
-                  }`}
-                >
-                  <motion.div
-                    layout
-                    transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                    className={`bg-white w-4 h-4 rounded-full shadow-md ${
-                      dataSaverEnabled ? 'ml-auto' : ''
-                    }`}
-                  />
-                </div>
-              </div>
+              <SettingToggle
+                title="Mode hemat data"
+                description="Kompres foto sebelum diunggah"
+                enabled={dataSaverEnabled}
+                onChange={setDataSaverEnabled}
+              />
             </section>
 
             {/* CARD 4: AKSI EKSPOR, INFO AI & KELUAR AKUN */}
             <section className="bg-white rounded-[24px] p-6 shadow-xs border border-slate-200/80 flex flex-col">
-              {/* Row 1: Unduh rekap skrining */}
-              <div
+              <ActionRow
+                title="Unduh rekap skrining"
+                description={`Format CSV untuk pelaporan (${records.length} total skrining)`}
+                icon={<FileDown className="w-5 h-5 flex-shrink-0 text-slate-500 group-hover:text-[#2F4156] transition-colors" />}
                 onClick={handleDownloadCSV}
-                className="flex items-center justify-between cursor-pointer group py-1"
-                title="Klik untuk mengunduh seluruh data dalam CSV"
-              >
-                <div className="flex flex-col">
-                  <span className="font-bold text-[14px] sm:text-[15px] text-[#0F172A] group-hover:text-[#2F4156] transition-colors flex items-center gap-2">
-                    Unduh rekap skrining
-                  </span>
-                  <span className="text-[13px] text-slate-400 mt-0.5">
-                    Format CSV untuk pelaporan ({records.length} total skrining)
-                  </span>
-                </div>
-                <FileDown className="w-5 h-5 text-slate-400 group-hover:text-[#2F4156] transition-colors" />
-              </div>
+              />
 
               <div className="h-px bg-slate-100 my-4" />
 
-              {/* Row 2: Tentang model AI */}
-              <div
+              <ActionRow
+                title="Tentang model AI"
+                description="Versi, keterbatasan, dan cakupan data latih"
+                icon={<Sparkles className="w-5 h-5 flex-shrink-0 text-slate-500 group-hover:text-[#2F4156] transition-colors" />}
                 onClick={() => setIsAboutAiOpen(true)}
-                className="flex items-center justify-between cursor-pointer group py-1"
-                title="Lihat spesifikasi model AI Oralytic"
-              >
-                <div className="flex flex-col">
-                  <span className="font-bold text-[14px] sm:text-[15px] text-[#0F172A] group-hover:text-[#2F4156] transition-colors">
-                    Tentang model AI
-                  </span>
-                  <span className="text-[13px] text-slate-400 mt-0.5">
-                    Versi, keterbatasan, dan cakupan data latih
-                  </span>
-                </div>
-                <Sparkles className="w-5 h-5 text-slate-400 group-hover:text-[#2F4156] transition-colors" />
-              </div>
+              />
 
               <div className="h-px bg-slate-100 my-4" />
 
-              {/* Row 3: Keluar dari akun */}
-              <div
+              <ActionRow
+                title="Keluar dari akun"
+                description="Draft yang belum dikirim akan tetap tersimpan"
+                icon={<LogOut className="w-4 h-4 flex-shrink-0 text-red-500 group-hover:translate-x-0.5 transition-transform" />}
                 onClick={() => setIsLogoutConfirmOpen(true)}
-                className="flex items-center justify-between cursor-pointer group py-1"
-              >
-                <div className="flex flex-col">
-                  <span className="font-bold text-[14px] sm:text-[15px] text-[#D9383A] group-hover:text-red-700 transition-colors">
-                    Keluar dari akun
-                  </span>
-                  <span className="text-[13px] text-slate-400 mt-0.5">
-                    Draft yang belum dikirim akan tetap tersimpan
-                  </span>
-                </div>
-                <LogOut className="w-4 h-4 text-red-500 group-hover:translate-x-0.5 transition-transform" />
-              </div>
+                tone="danger"
+              />
             </section>
           </>
         )}

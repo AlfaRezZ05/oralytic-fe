@@ -330,6 +330,16 @@ export const saveScreeningRecord = async (record: ScreeningRecord): Promise<void
   }
 };
 
+/**
+ * Update an existing record in place (e.g. after a finding is reviewed).
+ * Unlike saveScreeningRecord, this does not register the patient again.
+ */
+export const updateScreeningRecord = async (record: ScreeningRecord): Promise<void> => {
+  const existingRecords = await getScreeningRecords();
+  const updatedRecords = existingRecords.map((r) => (r.id === record.id ? record : r));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedRecords));
+};
+
 // ===================================================================================
 // EMR PUSH HELPER
 // ===================================================================================

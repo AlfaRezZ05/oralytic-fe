@@ -16,6 +16,7 @@ export const TONE_STYLES: Record<Tone, { dot: string; text: string; soft: string
 export const toneOf = (status: string | undefined | null): Tone => {
   if (!status) return 'neutral';
   const s = status.toLowerCase();
+  if (s.includes('not applicable') || s.includes('not available') || s.includes('tidak diukur')) return 'neutral';
   if (s.includes('bukan')) return 'ok';
   if (
     s.includes('referral') || s.includes('rujukan') || s.includes('stunt') || s.includes('pendek') ||
@@ -31,7 +32,25 @@ const LABELS: Record<string, string> = {
   'Needs Monitoring': 'Perlu pemantauan',
   'Needs Referral': 'Perlu rujukan',
   'At Risk of Caries': 'Berisiko karies',
+  'Not Applicable': 'Tidak berlaku untuk usia ini',
+  'Data Not Available': 'Data tidak tersedia',
+  'Pendek (Stunted)': 'Pendek (Stunting)',
+  'Gizi Kurang (Underweight)': 'Berat Badan Kurang',
+  'Perbaikan Pertumbuhan (Borderline)': 'Membaik, mendekati batas',
 };
+
+/** Istilah temuan berbahasa Inggris dari data contoh dan AI -> istilah untuk layar. */
+const FINDING_LABELS: Record<string, string> = {
+  'Pregnancy gingivitis': 'Gingivitis kehamilan',
+  'Dental caries on molar surface': 'Karies gigi geraham',
+  'Plaque accumulation': 'Akumulasi plak',
+  'Dental caries on pit and fissure surface penetrating into dentin': 'Karies mencapai dentin',
+  'Dental caries on pit and fissure surface, limited to enamel': 'Karies terbatas pada email',
+  'Acute gingivitis': 'Gingivitis akut',
+  'TriPlaque: Old Plaque (>48h)': 'Plak lama (lebih dari 48 jam)',
+};
+
+export const findingLabel = (name: string) => FINDING_LABELS[name] ?? name;
 
 export const statusLabel = (status: string) => LABELS[status] ?? status;
 
@@ -82,6 +101,35 @@ export const CountUp = ({ value, decimals = 0, className }: { value: number; dec
 
 export const formatDate = (iso: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) =>
   new Date(iso).toLocaleDateString('id-ID', opts);
+
+/** Usia dalam bulan penuh, atau null jika tanggal lahir kosong / tidak valid. */
+export const ageInMonths = (dob: string): number | null => {
+  const birth = new Date(dob);
+  if (!dob || Number.isNaN(birth.getTime())) return null;
+  const now = new Date();
+  let months = (now.getFullYear() - birth.getFullYear()) * 12 + now.getMonth() - birth.getMonth();
+  if (now.getDate() < birth.getDate()) months--;
+  return Math.max(0, months);
+};
+
+/** Usia untuk layar: bulan untuk bayi di bawah 1 tahun, selebihnya tahun. */
+export const formatAge = (dob: string, style: 'short' | 'long' = 'short'): string => {
+  const months = ageInMonths(dob);
+  if (months === null) return '—';
+  const [monthUnit, yearUnit] = style === 'short' ? ['bln', 'th'] : ['bulan', 'tahun'];
+  if (months < 1) return `< 1 ${monthUnit}`;
+  return months < 12 ? `${months} ${monthUnit}` : `${Math.floor(months / 12)} ${yearUnit}`;
+};
+
+export const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
+
+/** "Hari ini, 16.04" atau "31 Jan 2027, 16.04". */
+export const formatScreeningTime = (iso: string): string => {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Waktu tidak tercatat';
+  const time = date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  return `${isToday(iso) ? 'Hari ini' : formatDate(iso)}, ${time}`;
+};
 
 export const initials = (name: string) =>
   name
