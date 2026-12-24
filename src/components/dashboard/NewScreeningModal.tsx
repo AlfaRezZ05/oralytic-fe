@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ScreeningRecord, PatientData, StuntingScreeningData, OralIssue, GrowthStatus, HealthReportData } from '../../types';
 import {
+  GROWTH_REFERENCE,
   calculateAdultBMIStatus,
   calculateAdultLilaStatus,
   calculateBMI,
@@ -137,6 +138,8 @@ export const NewScreeningModal = ({ onClose, onRecordAdded }: NewScreeningModalP
   const [armCircumference, setArmCircumference] = useState('');
 
   const isPregnant = patientCategory === 'Ibu Hamil';
+  // WHO memakai panjang badan (telentang) untuk usia di bawah 24 bulan
+  const isUnderTwo = !isPregnant && (ageInMonths(dob) ?? 24) < 24;
 
   const handleCategoryChange = (category: 'Anak' | 'Ibu Hamil') => {
     if (category === patientCategory) return;
@@ -190,7 +193,7 @@ export const NewScreeningModal = ({ onClose, onRecordAdded }: NewScreeningModalP
 
     const limits = MEASURE_LIMITS[patientCategory];
     const measures = [
-      { label: 'Tinggi badan', value: height, range: limits.height, unit: 'cm', required: true },
+      { label: isUnderTwo ? 'Panjang badan' : 'Tinggi badan', value: height, range: limits.height, unit: 'cm', required: true },
       { label: 'Berat badan', value: weight, range: limits.weight, unit: 'kg', required: true },
       { label: 'LiLA', value: armCircumference, range: limits.arm, unit: 'cm', required: isPregnant },
       { label: 'Lingkar kepala', value: headCircumference, range: limits.head, unit: 'cm', required: false },
@@ -292,7 +295,7 @@ export const NewScreeningModal = ({ onClose, onRecordAdded }: NewScreeningModalP
       const isUnderFive = !isPregnant && ageMonths <= 60;
       const stuntingResult = isUnderFive ? calculateStuntingStatus(ageMonths, heightNum, gender) : notApplicable;
       const weightResult = isUnderFive ? calculateWeightStatus(ageMonths, weightNum, gender) : notApplicable;
-      const wastingResult = isUnderFive ? calculateWastingStatus(heightNum, weightNum, gender) : notApplicable;
+      const wastingResult = isUnderFive ? calculateWastingStatus(ageMonths, heightNum, weightNum, gender) : notApplicable;
       const bmi = calculateBMI(weightNum, heightNum);
       const kekStatus = calculateAdultLilaStatus(armNum).status;
 
@@ -465,6 +468,11 @@ export const NewScreeningModal = ({ onClose, onRecordAdded }: NewScreeningModalP
           oralReason,
           conclusion,
           recommendations,
+          growthReference: isPregnant
+            ? undefined
+            : isUnderFive
+              ? GROWTH_REFERENCE.underFive
+              : GROWTH_REFERENCE.fiveAndOver,
         },
       };
 
@@ -622,12 +630,12 @@ export const NewScreeningModal = ({ onClose, onRecordAdded }: NewScreeningModalP
                 <Step n={2} icon={Ruler} title="Antropometri">
                   <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                     {[
-                      { label: 'Tinggi (cm)', v: height, s: setHeight, req: true, show: true },
+                      { label: isUnderTwo ? 'Panjang (cm)' : 'Tinggi (cm)', v: height, s: setHeight, req: true, show: true },
                       { label: 'Berat (kg)', v: weight, s: setWeight, req: true, show: true },
                       { label: 'LiLA (cm)', v: armCircumference, s: setArmCircumference, req: isPregnant, show: true },
                       { label: 'Ling. kepala (cm)', v: headCircumference, s: setHeadCircumference, req: false, show: !isPregnant },
-                    ].filter((f) => f.show).map((f) => (
-                      <Field key={f.label} label={f.label} required={f.req}>
+                    ].filter((f) => f.show).map((f, index) => (
+                      <Field key={index} label={f.label} required={f.req}>
                         <input
                           type="number"
                           step="0.1"

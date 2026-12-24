@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { ChevronRight } from 'lucide-react';
 import type { ScreeningRecord } from '../../types';
-import { formatAge, formatScreeningTime, initials, statusLabel } from './ui';
+import { formatAge, formatScreeningTime, initials, needsGrowthRecheck, statusLabel } from './ui';
 
 interface RecordCardProps {
   record: ScreeningRecord;
@@ -34,7 +34,7 @@ export const RecordCard = ({ record, onOpen, detailed = false }: RecordCardProps
           <span className="font-bold text-[15px] sm:text-[16px] text-[#0F172A] group-hover:text-[#2F4156] transition-colors">
             {patientData.name}{' '}
             <span className="font-medium text-[13px] text-[#64748B] whitespace-nowrap">
-              {formatAge(patientData.dob)}
+              {formatAge(patientData.dob, 'short', new Date(record.date))}
             </span>
           </span>
           <span className="text-[13px] text-[#64748B]">
@@ -45,7 +45,8 @@ export const RecordCard = ({ record, onOpen, detailed = false }: RecordCardProps
               <span className="font-mono text-[12px]">NIK {patientData.nik}</span>
               <span className="block sm:inline">
                 <span className="hidden sm:inline"> · </span>
-                Status gizi: {statusLabel(record.healthReport.nutritionResult)}
+                Status gizi:{' '}
+                {needsGrowthRecheck(record) ? 'perlu dihitung ulang' : statusLabel(record.healthReport.nutritionResult)}
               </span>
             </span>
           )}

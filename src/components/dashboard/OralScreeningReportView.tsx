@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import type { FindingReview, ScreeningRecord } from '../../types';
 import { updateScreeningRecord } from '../../services/apiService';
-import { StatusTag, findingLabel, formatAge, formatScreeningTime } from './ui';
+import { StatusTag, ageInMonths, findingLabel, formatAge, formatScreeningTime, needsGrowthRecheck } from './ui';
 
 interface ClinicalFindingItem {
   id: string;
@@ -341,6 +341,8 @@ export const OralScreeningReportView = ({
 
   const isPregnant = categoryLabel === 'Ibu Hamil';
   const growthRows = getGrowthRows(record, isPregnant);
+  const isOldGrowthResult = needsGrowthRecheck(record);
+  const examAgeInMonths = ageInMonths(record.patientData.dob, new Date(record.date));
 
   return (
     <div className="relative min-h-full w-full pb-10 sm:pb-16 pt-1">
@@ -374,7 +376,7 @@ export const OralScreeningReportView = ({
             {record.patientData.name || 'Nama Pasien'} ({genderLabel})
           </h1>
           <p className="mt-1 text-[14px] text-[#475569] font-medium">
-            {formatAge(record.patientData.dob, 'long')} · {categoryLabel} · {formatScreeningTime(record.date)} · ID {record.id}
+            {formatAge(record.patientData.dob, 'long', new Date(record.date))} · {categoryLabel} · {formatScreeningTime(record.date)} · ID {record.id}
           </p>
         </div>
 
@@ -779,10 +781,10 @@ export const OralScreeningReportView = ({
           {isPregnant ? 'Bagian C : Status Gizi Ibu' : 'Bagian C : Data Pertumbuhan'}
         </h2>
 
-        {!isPregnant && (
+        {isOldGrowthResult && (
           <p className="rounded-xl border border-[#E9DCB8] bg-[#FAF0D7] px-4 py-3 text-[13px] leading-relaxed text-[#55482D]">
-            <strong className="font-semibold text-[#2A2415]">Jangan dipakai untuk menentukan stunting.</strong> Tabel acuan
-            aplikasi belum sesuai standar WHO, sehingga anak stunting bisa terbaca normal. Cocokkan dengan tabel resmi.
+            <strong className="font-semibold text-[#2A2415]">Hasil ini perlu dihitung ulang.</strong> Status di bawah
+            memakai tabel lama yang tidak sesuai WHO. Lakukan skrining ulang untuk mendapatkan hasil yang benar.
           </p>
         )}
 
@@ -800,6 +802,16 @@ export const OralScreeningReportView = ({
             </div>
           ))}
         </dl>
+
+        {record.healthReport.growthReference && examAgeInMonths !== null && (
+          <p className="text-[13px] text-[#475569]">
+            Acuan: {record.healthReport.growthReference === 'WHO 2006'
+              ? 'Standar Pertumbuhan Anak WHO 2006 (Permenkes No. 2 Tahun 2020)'
+              : 'Referensi Pertumbuhan WHO 2007 untuk usia di atas 5 tahun'}
+            . Usia saat diperiksa {examAgeInMonths} bulan.
+            {examAgeInMonths < 24 && ' Memakai panjang badan (diukur telentang).'}
+          </p>
+        )}
       </section>
 
       {/* Footer Navigasi Selesai Validasi */}

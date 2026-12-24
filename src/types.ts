@@ -102,6 +102,8 @@ export interface HealthReportData {
     oralReason: string;
     conclusion: string;
     recommendations: string[];
+    /** Tabel acuan status pertumbuhan anak. Kosong = dihitung dengan tabel lama yang tidak sesuai WHO. */
+    growthReference?: string;
 }
 
 /** Keputusan nakes atas satu temuan AI. */

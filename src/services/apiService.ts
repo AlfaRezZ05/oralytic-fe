@@ -287,6 +287,16 @@ export const getScreeningRecords = async (): Promise<ScreeningRecord[]> => {
       return INITIAL_MOCK_RECORDS;
     }
 
+    // Pasien contoh yang tersimpan sebelum tabel WHO dipakai: ganti dengan versi terbaru,
+    // tetapi pertahankan hasil validasinya. Rekam buatan pengguna tidak diubah.
+    const samples = new Map(INITIAL_MOCK_RECORDS.map((r) => [r.id, r]));
+    storedRecords.forEach((r: ScreeningRecord, i: number) => {
+      const sample = samples.get(r.id);
+      if (sample?.healthReport.growthReference && !r.healthReport.growthReference) {
+        storedRecords[i] = { ...r, patientData: sample.patientData, healthReport: sample.healthReport };
+      }
+    });
+
     // Pastikan data mock terbaru (Aica Amir, Dian Anggraeni, dll.) terinkorporasi jika belum tersimpan
     const existingIds = new Set(storedRecords.map((r: ScreeningRecord) => r.id));
     const missingRecords = INITIAL_MOCK_RECORDS.filter((r) => !existingIds.has(r.id));

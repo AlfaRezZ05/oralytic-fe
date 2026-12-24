@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { animate, useInView, useReducedMotion } from 'framer-motion';
+import type { ScreeningRecord } from '../../types';
 
 export const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
@@ -102,24 +103,29 @@ export const CountUp = ({ value, decimals = 0, className }: { value: number; dec
 export const formatDate = (iso: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) =>
   new Date(iso).toLocaleDateString('id-ID', opts);
 
-/** Usia dalam bulan penuh, atau null jika tanggal lahir kosong / tidak valid. */
-export const ageInMonths = (dob: string): number | null => {
+/** Usia dalam bulan penuh pada tanggal `at`, atau null jika tanggal lahir kosong / tidak valid. */
+export const ageInMonths = (dob: string, at: Date = new Date()): number | null => {
   const birth = new Date(dob);
   if (!dob || Number.isNaN(birth.getTime())) return null;
-  const now = new Date();
-  let months = (now.getFullYear() - birth.getFullYear()) * 12 + now.getMonth() - birth.getMonth();
-  if (now.getDate() < birth.getDate()) months--;
+  let months = (at.getFullYear() - birth.getFullYear()) * 12 + at.getMonth() - birth.getMonth();
+  if (at.getDate() < birth.getDate()) months--;
   return Math.max(0, months);
 };
 
 /** Usia untuk layar: bulan untuk bayi di bawah 1 tahun, selebihnya tahun. */
-export const formatAge = (dob: string, style: 'short' | 'long' = 'short'): string => {
-  const months = ageInMonths(dob);
+export const formatAge = (dob: string, style: 'short' | 'long' = 'short', at?: Date): string => {
+  const months = ageInMonths(dob, at);
   if (months === null) return '—';
   const [monthUnit, yearUnit] = style === 'short' ? ['bln', 'th'] : ['bulan', 'tahun'];
   if (months < 1) return `< 1 ${monthUnit}`;
   return months < 12 ? `${months} ${monthUnit}` : `${Math.floor(months / 12)} ${yearUnit}`;
 };
+
+/** Status pertumbuhan anak dari versi lama aplikasi, sebelum memakai tabel WHO. */
+export const needsGrowthRecheck = (record: ScreeningRecord): boolean =>
+  record.patientCategory !== 'Ibu Hamil' &&
+  record.patientData.pregnancyStatus !== 'Pregnant' &&
+  !record.healthReport.growthReference;
 
 export const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
