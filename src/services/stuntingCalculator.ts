@@ -1,5 +1,7 @@
 
-// ... existing constants ...
+// PERLU DIGANTI: nilai S pada tabel tinggi badan di bawah sekitar dua kali nilai resmi WHO
+// (contoh laki-laki 12 bulan: 0.0612, sedangkan WHO 0.03137), dan umur dibulatkan ke baris terdekat.
+// Akibatnya stunting kurang terdeteksi. Pakai tabel LMS WHO per bulan / Permenkes No. 2 Tahun 2020.
 const heightForAgeBoys0To60: { [month: number]: { L: number; M: number; S: number } } = {
   0:{L:1,M:49.9,S:0.082}, 1:{L:1,M:54.7,S:0.0784}, 2:{L:1,M:58.4,S:0.0751}, 3:{L:1,M:61.4,S:0.0723}, 4:{L:1,M:63.9,S:0.07}, 5:{L:1,M:65.9,S:0.0681}, 6:{L:1,M:67.6,S:0.0665}, 12:{L:1,M:75.7,S:0.0612}, 18:{L:-0.6,M:82.3,S:0.0588}, 24:{L:-0.6,M:87.8,S:0.057}, 36:{L:-0.6,M:96.1,S:0.0531}, 48:{L:-0.6,M:103.3,S:0.0503}, 60:{L:-0.6,M:109.5,S:0.0483}
 };
@@ -45,6 +47,8 @@ const findClosestKeyData = (data: { [key: number]: any }, key: number) => {
 
 const calculateZScore = (measure: number, lms: { L: number; M: number; S: number }): number => {
     const { L, M, S } = lms;
+    // Rumus LMS untuk L = 0; tanpa ini hasilnya NaN dan status keliru menjadi normal
+    if (L === 0) return Math.log(measure / M) / S;
     return (Math.pow(measure / M, L) - 1) / (L * S);
 };
 
